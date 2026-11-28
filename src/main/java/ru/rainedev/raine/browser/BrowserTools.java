@@ -308,7 +308,7 @@ public final class BrowserTools {
     /** Все инструменты браузера — руки, глаза и сама рама окна. */
     public List<Tool> tools() {
         return List.of(screenshot(), look(), watch(), find(),
-                click(), type(), key(), scroll(), drag(), hover(), select(), dialog(),
+                click(), type(), key(), scroll(), drag(), draw(), hover(), select(), dialog(),
                 open(), go(), tabs(), close(), bookmarks(),
                 download(), upload(), saveScreenshot(), pageInfo(),
                 pause());
@@ -716,6 +716,56 @@ public final class BrowserTools {
                         return "Sent a drag from " + start + " to " + end
                                 + ". This reports the mouse gesture only, not whether the page accepted it or the task succeeded. "
                                 + "Inspect the new screen and any visible feedback.";
+                    });
+                });
+    }
+
+    /**
+     * Свободное рисование мышью: подпись, кривая, круг, штрих на канвасе или
+     * в рисовалке. Путь задаётся точками через запятую (3-4 точки на изгиб —
+     * этого хватает, между ними курсор ведёт плавно, с дрожью руки).
+     */
+    public Tool draw() {
+        return Tool.named("browser_draw")
+                .describedAs("Draw with the mouse with the button held down: a stroke, a curve, a circle, a signature, "
+                        + "a doodle on a canvas or in a drawing app. points is the path as x,y pairs on the screen scale, "
+                        + "separated by semicolons: \"300,300; 320,280; 360,270; 400,290\". 3-6 points per curve are enough — "
+                        + "the stroke between them is drawn smoothly. For a circle give 5-6 points around it and end where "
+                        + "you started. This draws a real stroke; check the screen after to see how it came out.")
+                .requiredString("points", "Path as x,y pairs separated by ';', e.g. \"300,300; 320,280; 360,270\"")
+                .build(args -> {
+                    String raw = args.path("points").asText("").strip();
+                    if (raw.isEmpty()) {
+                        return "Give a path: x,y pairs separated by ';'.";
+                    }
+                    java.util.List<int[]> parsed = new java.util.ArrayList<>();
+                    for (String pair : raw.split(";")) {
+                        String[] xy = pair.strip().split("[,\\s]+");
+                        if (xy.length < 2) {
+                            return "Each point needs x and y: \"300,300\". Got: \"" + pair.strip() + "\"";
+                        }
+                        try {
+                            parsed.add(new int[]{Integer.parseInt(xy[0].strip()), Integer.parseInt(xy[1].strip())});
+                        } catch (NumberFormatException e) {
+                            return "Coordinates must be integers: \"" + pair.strip() + "\"";
+                        }
+                    }
+                    if (parsed.size() < 2) {
+                        return "A stroke needs at least two points. One point is a dot — use #browser_click for that.";
+                    }
+                    return perform(page -> {
+                        double[][] path = new double[parsed.size()][];
+                        for (int i = 0; i < parsed.size(); i++) {
+                            int[] point = pixelsOf(page, new Spot(parsed.get(i)[0], parsed.get(i)[1]));
+                            if (point == null) {
+                                return "Point (" + parsed.get(i)[0] + ", " + parsed.get(i)[1]
+                                        + ") is off screen (" + scaleText() + "), so nothing was drawn.";
+                            }
+                            path[i] = new double[]{point[0], point[1]};
+                        }
+                        input.drawPath(page, path);
+                        return "Drew a stroke through " + path.length + " points. This reports the gesture only — "
+                                + "look at the screen to see how it came out and add more strokes if needed.";
                     });
                 });
     }

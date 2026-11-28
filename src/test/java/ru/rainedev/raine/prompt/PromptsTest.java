@@ -52,10 +52,10 @@ class PromptsTest {
     @Test
     void missingPromptIsLaidOutFromTheBuild(@TempDir Path dir) {
         // иначе бот не запустится, пока рядом не окажется всех файлов
-        String loaded = new Prompts(dir, CHARACTER).load("anti_repeat.md");
+        String loaded = new Prompts(dir, CHARACTER).load("diary_save.md");
 
         assertFalse(loaded.isBlank());
-        assertTrue(Files.exists(dir.resolve("anti_repeat.md")), "промпт должен лечь рядом");
+        assertTrue(Files.exists(dir.resolve("diary_save.md")), "промпт должен лечь рядом");
     }
 
     @Test

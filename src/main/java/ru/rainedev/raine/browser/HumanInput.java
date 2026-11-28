@@ -490,6 +490,49 @@ public final class HumanInput {
         actionsCount++;
     }
 
+    /**
+     * Свободное рисование: кнопка зажата, курсор идёт по заданному пути точек
+     * (кривая линии, круг, подпись) с человеческой микро-дрожью между точками.
+     * Это то, чего нет у drag'а: drag — один жест «отсюда туда», рисование —
+     * след по траектории, как рисует человек в paint или на канвасе.
+     */
+    public void drawPath(Page page, double[][] points) {
+        if (points.length == 0) return;
+        moveTo(page, points[0][0], points[0][1]);
+        // точный старт: курсор обязан стоять в первой точке, иначе мазок
+        // начинается в стороне от задуманного
+        positionAt(page, points[0][0], points[0][1]);
+        page.mouse().down();
+        try {
+            sleep(60);   // перо коснулось: как человек, который прижал кисть до ведения
+            for (int i = 1; i < points.length; i++) {
+                double tx = points[i][0];
+                double ty = points[i][1];
+                double fx = points[i - 1][0];
+                double fy = points[i - 1][1];
+                // сегмент ведём мелкими шагами: длинный прыжок рисовал бы
+                // прямую, а человек ведёт линию непрерывно
+                double dist = Math.hypot(tx - fx, ty - fy);
+                int steps = Math.max(2, (int) (dist / 6));
+                for (int step = 1; step <= steps; step++) {
+                    double progress = (double) step / steps;
+                    // лёгкое сглаживание на входе и выходе сегмента, как рука
+                    double eased = 0.5 - 0.5 * Math.cos(Math.PI * progress);
+                    double jitterX = (random.nextDouble() - 0.5) * tremorAmplitude;
+                    double jitterY = (random.nextDouble() - 0.5) * tremorAmplitude;
+                    positionAt(page, fx + (tx - fx) * eased + jitterX,
+                            fy + (ty - fy) * eased + jitterY);
+                    sleep(8);
+                }
+                positionAt(page, tx, ty);
+            }
+            sleep(40);
+        } finally {
+            page.mouse().up();
+        }
+        actionsCount++;
+    }
+
     private void positionAt(Page page, double x, double y) {
         page.mouse().move(x, y);
         lastMouseX = x;

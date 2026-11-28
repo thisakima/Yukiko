@@ -443,6 +443,14 @@ public final class Browser implements AutoCloseable {
      * Сайты сами открывают новые вкладки (target=_blank), и без этого она
      * оставалась бы на старой, не понимая, куда делся клик.
      */
+    /** Заголовок текущей вкладки (для проверок и инструментов). */
+    public String currentTitle() {
+        return submit(() -> {
+            ensureStarted();
+            return text(page::title, "no title");
+        });
+    }
+
     public String describeTabs() {
         return submit(() -> {
             ensureStarted();
