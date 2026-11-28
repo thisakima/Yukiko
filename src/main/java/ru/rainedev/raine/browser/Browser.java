@@ -78,7 +78,13 @@ public final class Browser implements AutoCloseable {
             "browser.startup.homepage_override.mstone", "ignore",
             "datareporting.policy.dataSubmissionEnabled", false,
             "toolkit.telemetry.enabled", false,
-            "app.shield.optoutstudies.enabled", false);
+            "app.shield.optoutstudies.enabled", false,
+            // Playwright включает marionette/webdriver-режим на уровне браузера:
+            // без этих префов navigator.webdriver остаётся true и Google/TikTok
+            // видят автоматизацию раньше, чем срабатывает любой init-script
+            "dom.webdriver.enabled", false,
+            "marionette.enabled", false,
+            "privacy.resistFingerprinting", false);
 
     /**
      * Глубокий стелс для Firefox: маскирует все основные векторы фингерпринтинга,
@@ -1056,9 +1062,13 @@ public final class Browser implements AutoCloseable {
         if (notBlank(config.timezone())) {
             options.setTimezoneId(config.timezone());
         }
-        if (notBlank(config.userAgent())) {
-            options.setUserAgent(config.userAgent());
-        }
+        // UA сборки Playwright (например «Firefox/137.0») не существует в
+        // публичных релизах — Google и TikTok держат списки автоматизационных
+        // версий и режут вход. Если свой UA не задан, подставляем последний
+        // реальный релиз Firefox с точным соответствием платформы
+        options.setUserAgent(notBlank(config.userAgent())
+                ? config.userAgent()
+                : "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0");
         return options;
     }
 
