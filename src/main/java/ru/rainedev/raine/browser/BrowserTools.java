@@ -695,7 +695,10 @@ public final class BrowserTools {
     public Tool drag() {
         return Tool.named("browser_drag")
                 .describedAs("Drag with the mouse, holding the button down: a slider handle, a map, a piece in a puzzle, "
-                        + "a file onto an upload area. Give where to press and where to let go (" + scaleText() + ").")
+                        + "a file onto an upload area. Give where to press and where to let go (" + scaleText() + "). "
+                        + "For verification sliders: press exactly on the handle (check its position on the latest screen), "
+                        + "drag in small steps and re-check the value after each move — the control reports it in the screen snapshot. "
+                        + "A focused slider can also be fine-tuned with #browser_key ArrowLeft/ArrowRight (1 step per press).")
                 .requiredInteger("start_x", "X where to press, " + scaleText())
                 .requiredInteger("start_y", "Y where to press, " + scaleText())
                 .requiredInteger("end_x", "X where to let go, " + scaleText())

@@ -816,26 +816,6 @@ public final class LifeLoop {
         currentContext = new ArrayList<>();
     }
 
-    /**
-     * Ждёт, пока цикл не выйдет из активного момента. Тот, кто читает контекст
-     * снаружи (сохранение памяти при остановке), иначе гонялся бы с живым ходом.
-     */
-    public boolean awaitIdle(java.time.Duration limit) {
-        long deadline = System.nanoTime() + limit.toNanos();
-        while (System.nanoTime() < deadline) {
-            String current = phase;
-            if ("waiting".equals(current) || "stopped".equals(current)) {
-                return true;
-            }
-            try {
-                Thread.sleep(50);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return false;
-            }
-        }
-        return "waiting".equals(phase) || "stopped".equals(phase);
-    }
 
     public void onContextOverflow(Runnable action) {
         this.onContextOverflow = action != null ? action : () -> {};

@@ -467,6 +467,8 @@ public final class HumanInput {
     /** Ведёт удерживаемый указатель по прямой, чтобы не уводить ползунок с дорожки. */
     public void dragAt(Page page, double x, double y, double endX, double endY) {
         moveTo(page, x, y);
+        // moveTo завершает дрожью: для захвата ручки слайдера курсор обязан
+        // стоять точно в заданной точке, иначе mousedown уйдёт мимо контрола
         positionAt(page, x, y);
         page.mouse().down();
         try {
@@ -478,6 +480,9 @@ public final class HumanInput {
                 positionAt(page, x + (endX - x) * eased, y + (endY - y) * eased);
                 sleep(12);
             }
+            // финальная точка — точно цель: без неё перетаскивание заканчивается
+            // дрожью в паре пикселей от цели, и слайдер капчи «не дотягивает»
+            positionAt(page, endX, endY);
             sleep(60);
         } finally {
             page.mouse().up();
