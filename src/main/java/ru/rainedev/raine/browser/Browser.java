@@ -158,13 +158,16 @@ public final class Browser implements AutoCloseable {
             }
 
             // ===== screen =====
-            // Headless часто отдаёт 800x600 или 0x0. Ставим реалистичные значения.
-            // Не ломаем screen.orientation — в Firefox его нет.
+            // Headless часто отдаёт 800x600 или 0x0. Реальное значение вычисляем
+            // из окна: экран обязан быть не меньше окна, иначе Google ловит
+            // рассинхрон «окно 1280, экран 1920 у одного монитора» и режет вход.
             try {
-                Object.defineProperty(screen, 'width', {get: () => 1920});
-                Object.defineProperty(screen, 'height', {get: () => 1080});
-                Object.defineProperty(screen, 'availWidth', {get: () => 1920});
-                Object.defineProperty(screen, 'availHeight', {get: () => 1040}); // минус панель задач
+                const w = Math.max(innerWidth, 1280);
+                const h = Math.max(innerHeight, 800);
+                Object.defineProperty(screen, 'width', {get: () => w});
+                Object.defineProperty(screen, 'height', {get: () => h + 40});
+                Object.defineProperty(screen, 'availWidth', {get: () => w});
+                Object.defineProperty(screen, 'availHeight', {get: () => h});
                 Object.defineProperty(screen, 'colorDepth', {get: () => 24});
                 Object.defineProperty(screen, 'pixelDepth', {get: () => 24});
                 Object.defineProperty(screen, 'deviceXDPI', {get: () => 96});
