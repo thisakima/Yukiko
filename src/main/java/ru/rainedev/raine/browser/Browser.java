@@ -95,56 +95,67 @@ public final class Browser implements AutoCloseable {
      * отдельном iframe).
      */
     private static final String STEALTH_SCRIPT = """
+            // Безопасный defineProperty: сайты (TikTok) сами переопределяют
+            // navigator-поля, и наш бросок TypeError убивал весь скрипт целиком —
+            // все последующие маскировки не применялись, а капча фейлилась.
+            const safeDefine = (obj, prop, descriptor) => {
+                try {
+                    const current = Object.getOwnPropertyDescriptor(obj, prop);
+                    if (current && !current.configurable) return;   // уже занято сайтом — не трогаем
+                    descriptor.configurable = true;
+                    Object.defineProperty(obj, prop, descriptor);
+                } catch (e) { /* свойство не переопределяется — живём как есть */ }
+            };
             // ===== navigator.webdriver =====
             // У обычного браузера false, у автоматизированного — true.
             // Важно: возвращаем ровно false (boolean), не undefined — typeof проверка.
-            Object.defineProperty(navigator, 'webdriver', {get: () => false});
+            safeDefine(navigator, 'webdriver', {get: () => false});
 
             // ===== navigator.languages =====
             // У автоматизации часто только ['en-US'].
-            Object.defineProperty(navigator, 'languages', {
+            safeDefine(navigator, 'languages', {
                 get: () => Object.freeze(['ru-RU', 'ru', 'en-US', 'en'])
             });
 
             // ===== navigator.hardwareConcurrency =====
             // Headless/боты часто выдают 1 или 2. Реальный десктоп — 4–16.
-            Object.defineProperty(navigator, 'hardwareConcurrency', {get: () => 8});
+            safeDefine(navigator, 'hardwareConcurrency', {get: () => 8});
 
             // ===== navigator.platform =====
             // Должен совпадать с ОС.
-            Object.defineProperty(navigator, 'platform', {get: () => 'Linux x86_64'});
+            safeDefine(navigator, 'platform', {get: () => 'Linux x86_64'});
 
             // ===== navigator.deviceMemory =====
             // В Firefox есть, в headless часто 0.25/0.5 — явная примета.
-            Object.defineProperty(navigator, 'deviceMemory', {get: () => 8});
+            safeDefine(navigator, 'deviceMemory', {get: () => 8});
 
             // ===== navigator.maxTouchPoints =====
             // На десктопе 0, на тачскринах >0. Боты иногда оставляют 0 в headless — ок,
             // но лучше явно задать.
-            Object.defineProperty(navigator, 'maxTouchPoints', {get: () => 0});
+            safeDefine(navigator, 'maxTouchPoints', {get: () => 0});
 
             // ===== navigator.vendor / vendorSub =====
             // Firefox: vendor пустой, vendorSub пустой. Chromium — "Google Inc.".
             // Не подделываем под Chrome — это сразу сгорит. Оставляем как в Firefox.
-            // Object.defineProperty(navigator, 'vendor', {get: () => ''});
-            // Object.defineProperty(navigator, 'vendorSub', {get: () => ''});
+            // safeDefine(navigator, 'vendor', {get: () => ''});
+            // safeDefine(navigator, 'vendorSub', {get: () => ''});
 
             // ===== navigator.product / productSub =====
-            Object.defineProperty(navigator, 'product', {get: () => 'Gecko'});
-            Object.defineProperty(navigator, 'productSub', {get: () => '20030107'});
+            safeDefine(navigator, 'product', {get: () => 'Gecko'});
+            safeDefine(navigator, 'productSub', {get: () => '20030107'});
 
             // ===== navigator.userAgentData (Client Hints) =====
             // Если есть — подменяем brands/mobile/platform.
             if (navigator.userAgentData) {
                 try {
-                    Object.defineProperty(navigator.userAgentData, 'brands', {
+                    safeDefine(navigator.userAgentData, 'brands', {
                         get: () => Object.freeze([
                             {brand: 'Firefox', version: '120'},
                             {brand: 'Not:A-Brand', version: '8'}
                         ])
                     });
-                    Object.defineProperty(navigator.userAgentData, 'mobile', {get: () => false});
-                    Object.defineProperty(navigator.userAgentData, 'platform', {get: () => 'Linux'});
+                    safeDefine(navigator.userAgentData, 'mobile', {get: () => false});
+                    safeDefine(navigator.userAgentData, 'platform', {get: () => 'Linux'});
                 } catch (e) {}
             }
 
@@ -164,16 +175,16 @@ public final class Browser implements AutoCloseable {
             try {
                 const w = Math.max(innerWidth, 1280);
                 const h = Math.max(innerHeight, 800);
-                Object.defineProperty(screen, 'width', {get: () => w});
-                Object.defineProperty(screen, 'height', {get: () => h + 40});
-                Object.defineProperty(screen, 'availWidth', {get: () => w});
-                Object.defineProperty(screen, 'availHeight', {get: () => h});
-                Object.defineProperty(screen, 'colorDepth', {get: () => 24});
-                Object.defineProperty(screen, 'pixelDepth', {get: () => 24});
-                Object.defineProperty(screen, 'deviceXDPI', {get: () => 96});
-                Object.defineProperty(screen, 'deviceYDPI', {get: () => 96});
-                Object.defineProperty(screen, 'logicalXDPI', {get: () => 96});
-                Object.defineProperty(screen, 'logicalYDPI', {get: () => 96});
+                safeDefine(screen, 'width', {get: () => w});
+                safeDefine(screen, 'height', {get: () => h + 40});
+                safeDefine(screen, 'availWidth', {get: () => w});
+                safeDefine(screen, 'availHeight', {get: () => h});
+                safeDefine(screen, 'colorDepth', {get: () => 24});
+                safeDefine(screen, 'pixelDepth', {get: () => 24});
+                safeDefine(screen, 'deviceXDPI', {get: () => 96});
+                safeDefine(screen, 'deviceYDPI', {get: () => 96});
+                safeDefine(screen, 'logicalXDPI', {get: () => 96});
+                safeDefine(screen, 'logicalYDPI', {get: () => 96});
             } catch (e) {}
 
             // ===== Canvas fingerprinting =====
@@ -198,7 +209,7 @@ public final class Browser implements AutoCloseable {
             // У системного Firefox на Linux всегда есть встроенный PDF-viewer.
             // Пустой список plugins — примета автоматизации.
             try {
-                Object.defineProperty(navigator, 'plugins', {
+                safeDefine(navigator, 'plugins', {
                     get: () => {
                         const pdf = {
                             name: 'PDF Viewer', description: 'Portable Document Format',
@@ -211,7 +222,7 @@ public final class Browser implements AutoCloseable {
                         return list;
                     }
                 });
-                Object.defineProperty(navigator, 'mimeTypes', {
+                safeDefine(navigator, 'mimeTypes', {
                     get: () => {
                         const m = [{ type: 'application/pdf', suffixes: 'pdf', description: 'Portable Document Format' }];
                         m.item = i => m[i] || null;
@@ -231,7 +242,7 @@ public final class Browser implements AutoCloseable {
                 }
                 // document-свойства, характерные для патченной сборки
                 try { delete document.__playwright_evaluation_script; } catch (e) {}
-                Object.defineProperty(document, '__playwright_evaluation_script', {
+                safeDefine(document, '__playwright_evaluation_script', {
                     get: () => undefined, configurable: true
                 });
             } catch (e) {}
@@ -739,8 +750,13 @@ public final class Browser implements AutoCloseable {
         String absolute = profile.toAbsolutePath().toString();
         // «--» обязательно: без него getopt у pkill съедает «-p» из «-profile»
         // как свой --pid, и убийца молча ничего не убивает
-        runQuietly("pkill", "-f", "--", "-profile " + java.util.regex.Pattern.quote(absolute));
-        runQuietly("pkill", "-f", "--", "--user-data-dir=" + java.util.regex.Pattern.quote(absolute));
+        String escaped = absolute.replace("\\", "\\\\").replace(".", "\\.")
+                .replace("+", "\\+").replace("[", "\\[").replace("]", "\\]")
+                .replace("(", "\\(").replace(")", "\\)").replace("{", "\\{").replace("}", "\\}")
+                .replace("*", "\\*").replace("?", "\\?").replace("^", "\\^").replace("$", "\\$")
+                .replace("|", "\\|");
+        runQuietly("pkill", "-f", "--", "-profile " + escaped);
+        runQuietly("pkill", "-f", "--", "--user-data-dir=" + escaped);
     }
 
     private static void runQuietly(String... command) {

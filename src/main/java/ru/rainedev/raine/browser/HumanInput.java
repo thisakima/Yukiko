@@ -472,18 +472,25 @@ public final class HumanInput {
         positionAt(page, x, y);
         page.mouse().down();
         try {
-            sleep(60);
+            sleep(120);   // капчи анализируют динамику перетаскивания: мгновенный
+                          // рывок = бот. Человек тянет 0.5-1.5 секунды.
             int steps = Math.clamp((int) (Math.hypot(endX - x, endY - y) / 8), 12, 36);
             for (int step = 1; step <= steps; step++) {
                 double progress = step / (double) steps;
                 double eased = progress * progress * (3 - 2 * progress);
-                positionAt(page, x + (endX - x) * eased, y + (endY - y) * eased);
-                sleep(12);
+                // микро-отклонения по Y: рука человека не ведёт строго горизонтально,
+                // идеально ровная траектория по одной линии — детект бота у капч
+                double wobbleY = (random.nextDouble() - 0.5) * 4;
+                positionAt(page, x + (endX - x) * eased, y + wobbleY);
+                // 25-45 мс на шаг: вся драга длится 0.4-1.5 с, у капч есть
+                // минимальное время жеста, короче которого решение не засчитывается
+                sleep((long) (25 + random.nextDouble() * 20));
             }
             // финальная точка — точно цель: без неё перетаскивание заканчивается
             // дрожью в паре пикселей от цели, и слайдер капчи «не дотягивает»
             positionAt(page, endX, endY);
-            sleep(60);
+            // пауза перед отпусканием: человек фиксирует результат, потом отпускает
+            sleep((long) (150 + random.nextDouble() * 150));
         } finally {
             page.mouse().up();
         }
