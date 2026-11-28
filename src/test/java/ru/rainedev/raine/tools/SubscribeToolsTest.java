@@ -10,6 +10,13 @@ import org.junit.jupiter.api.Test;
  */
 class SubscribeToolsTest {
 
+    /** Живые промпты, а при чистой установке — образцы из репозитория. */
+    private static String characterBase() {
+        java.nio.file.Path live = java.nio.file.Path.of("prompts/character_base.md");
+        return java.nio.file.Files.exists(live) ? live.toString()
+                : "prompts-example/character_base.md";
+    }
+
     @Test
     void findChatExistsInTools() throws Exception {
         // проверяем, что инструмент существует и правильно описан
@@ -33,14 +40,14 @@ class SubscribeToolsTest {
     @Test
     void promptsMentionSubscription() throws Exception {
         String charBase = new String(java.nio.file.Files.readAllBytes(
-                java.nio.file.Paths.get("prompts/character_base.md")), "UTF-8");
+                java.nio.file.Paths.get(characterBase())), "UTF-8");
         assertTrue(charBase.contains("#find_chat"), "character_base должен упоминать find_chat");
         assertTrue(charBase.contains("#join_chat"), "character_base должен упоминать join_chat");
         assertTrue(charBase.contains("my own call") || charBase.contains("My own call"),
                 "должно быть сказано, что это её решение");
 
         String system = new String(java.nio.file.Files.readAllBytes(
-                java.nio.file.Paths.get("prompts/system.md")), "UTF-8");
+                java.nio.file.Paths.get(characterBase().replace("character_base.md", "system.md"))), "UTF-8");
         assertTrue(system.contains("find_chat"), "system.md должен упоминать find_chat");
         assertTrue(system.contains("join_chat"), "system.md должен упоминать join_chat");
     }
