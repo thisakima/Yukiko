@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Yukiko · Ночная панель</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+  <script src="/assets/dashboard.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <a class="brand" href="/" aria-label="На главную"><span class="brand-icon" aria-hidden="true">✦</span><span id="brand-name">Yukiko</span><small>LOCAL CONSOLE</small></a>
+    <nav aria-label="Разделы панели">
+      <a href="/" data-page="home"><span aria-hidden="true">◈</span> Главная</a>
+      <a href="/dashboard" data-page="dashboard"><span aria-hidden="true">◷</span> Состояние</a>
+      <a href="/thoughts" data-page="thoughts"><span aria-hidden="true">▤</span> Память</a>
+      <a href="/relationships" data-page="relationships"><span aria-hidden="true">◎</span> Люди</a>
+      <a href="/stats" data-page="stats"><span aria-hidden="true">▥</span> Активность</a>
+      <a href="/logs" data-page="logs"><span aria-hidden="true">≡</span> Журнал</a>
+    </nav>
+    <div class="rail-foot"><span class="dot" id="connection-dot"></span><span id="connection">Подключение…</span></div>
+  </aside>
+  <main id="main">
+    <header class="topline"><span><span id="top-name">Yukiko</span> <span class="dim">/</span> <span id="section-name">Обзор</span></span><time id="clock"></time></header>
+    <p class="notice" id="request-error" role="status" hidden></p>
+
+    <section data-panel="home" aria-labelledby="profile-name">
+      <div class="hero card">
+        <div class="hero-copy"><p class="eyebrow">01 / ПРОФИЛЬ</p><h1 id="profile-name">Yukiko</h1><p class="context-lead" id="hero-phase">Загрузка состояния…</p><p class="muted" id="hero-context"></p><a class="button" href="/dashboard" data-page="dashboard">Состояние и распорядок <span aria-hidden="true">↗</span></a></div>
+        <div class="portrait"><span class="portrait-initial" id="portrait-initial" aria-hidden="true">Y</span><img id="avatar" alt="Текущая аватарка в Telegram" hidden><span class="portrait-caption" id="avatar-caption">Telegram</span></div>
+      </div>
+      <div class="overview">
+        <article class="card stat"><p class="eyebrow">Связь</p><strong id="home-transport">—</strong><p>Состояние Telegram</p></article>
+        <article class="card stat"><p class="eyebrow">Очередь</p><strong id="home-queue">—</strong><p>Ожидают обработки</p></article>
+        <article class="card stat"><p class="eyebrow">Последняя отправка</p><strong id="home-sent">—</strong><p>По подтверждению Telegram</p></article>
+      </div>
+      <article class="card content-card"><div class="card-head"><h2>Входящие события</h2><a href="/logs" data-page="logs">Открыть журнал ↗</a></div><div id="home-events"></div></article>
+    </section>
+
+    <section data-panel="dashboard" hidden>
+      <p class="eyebrow">02 / ТЕКУЩИЙ МОМЕНТ</p><h1>Состояние</h1>
+      <div class="split">
+        <article class="card content-card"><div class="card-head"><h2>Пульс настроения</h2><span class="tag">Сейчас</span></div><div id="meters"></div><p class="muted" id="feeling-reason"></p></article>
+        <article class="card content-card"><h2>Контекст</h2><dl class="facts" id="context"></dl></article>
+      </div>
+      <article class="card content-card schedule-card"><div class="card-head"><h2>Распорядок дня</h2><span class="tag" id="schedule-date"></span></div><p class="muted" id="schedule-note">Обычный распорядок персонажа. Учебное окно не означает, что в нём назначена конкретная пара.</p><div id="schedule"></div></article>
+    </section>
+
+    <section data-panel="thoughts" hidden>
+      <p class="eyebrow">03 / ЗАПИСИ</p><h1>Память</h1>
+      <div class="split memory-grid"><article class="card content-card"><h2>Рабочая память</h2><div id="working-memory" class="prose"></div></article><article class="card content-card"><h2>Недавнее из дневника</h2><div id="diary"></div></article></div>
+    </section>
+
+    <section data-panel="relationships" hidden>
+      <p class="eyebrow">04 / ПЕРЕПИСКА</p><h1>Люди</h1><p class="muted intro">Заметки, которые сохранились в памяти персонажа.</p>
+      <div class="people" id="people"></div>
+    </section>
+
+    <section data-panel="stats" hidden>
+      <p class="eyebrow">05 / СООБЩЕНИЯ</p><h1>Активность</h1><p class="muted intro">Зарегистрированные ответы за последние 10 дней в рамках текущего запуска.</p>
+      <article class="card content-card"><div class="card-head"><h2>Распределение ответов</h2><span class="tag" id="activity-total"></span></div><div id="activity"></div></article>
+    </section>
+
+    <section data-panel="logs" hidden>
+      <p class="eyebrow">06 / ДИАГНОСТИКА</p><h1>Журнал</h1><p class="muted intro">Последние записи из журнала приложения. Обновляются, пока открыта вкладка.</p>
+      <article class="card content-card log-card"><div class="log-controls"><label>Поиск<input id="log-query" type="search" placeholder="Текст, компонент, дата…"></label><label>Уровень<select id="log-level"><option value="">Все сообщения</option><option value="WARN,ERROR">Ошибки и предупреждения</option><option value="ERROR">Только ошибки</option><option value="WARN">Только предупреждения</option><option value="INFO">Информация</option><option value="DEBUG,TRACE">Отладка</option></select></label><button class="button" id="log-refresh" type="button">Обновить</button></div><p class="muted log-meta" id="log-count" role="status"></p><div id="logs" class="logs"></div></article>
+    </section>
+    <footer>YUKIKO <span aria-hidden="true">✦</span> Локальная панель</footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,35 @@
+.gradle/
+build/
+*.class
+
+session/
+config.properties
+
+# характер — личное дело: в репозитории лежат только обезличенные образцы
+# из prompts-example/, а живые промпты остаются на машине
+prompts/
+
+.idea/
+*.iml
+.vscode/
+logs/
+data/
+cache/
+
+# всё, что появляется при работе: сессия, память, скачанные вложения
+*.log
+
+# снапшоты рабочего дерева — восстановимые копии, не в репозитории
+.snapshots/
+
+# голосовой мост звонков: виртуальное окружение и байткод Python
+venv_calls/
+__pycache__/
+*.pyc
+
+# рабочие дампы и артефакты отладки в корне не храним
+request.json
+ref*.png
+test_*_result.png
+hs_err_pid*.log
+opencode.json
