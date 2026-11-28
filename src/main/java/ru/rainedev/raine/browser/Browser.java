@@ -194,7 +194,49 @@ public final class Browser implements AutoCloseable {
                 };
             })();
 
-            // ===== WebGL fingerprinting =====
+            // ===== navigator.plugins =====
+            // У системного Firefox на Linux всегда есть встроенный PDF-viewer.
+            // Пустой список plugins — примета автоматизации.
+            try {
+                Object.defineProperty(navigator, 'plugins', {
+                    get: () => {
+                        const pdf = {
+                            name: 'PDF Viewer', description: 'Portable Document Format',
+                            filename: 'internal-pdf-viewer', length: 1
+                        };
+                        const list = [pdf];
+                        list.item = i => list[i] || null;
+                        list.namedItem = n => list.find(p => p.name === n) || null;
+                        list.refresh = () => {};
+                        return list;
+                    }
+                });
+                Object.defineProperty(navigator, 'mimeTypes', {
+                    get: () => {
+                        const m = [{ type: 'application/pdf', suffixes: 'pdf', description: 'Portable Document Format' }];
+                        m.item = i => m[i] || null;
+                        m.namedItem = n => m.find(x => x.type === n) || null;
+                        return m;
+                    }
+                });
+            } catch (e) {}
+
+            // ===== Следы автоматизации в window =====
+            // Playwright и juggler оставляют свойства на window и прототипах.
+            try {
+                for (const key of Object.keys(window)) {
+                    if (/playwright|pw_?bundled|__pw|juggler|marionette/i.test(key)) {
+                        try { delete window[key]; } catch (e) {}
+                    }
+                }
+                // document-свойства, характерные для патченной сборки
+                try { delete document.__playwright_evaluation_script; } catch (e) {}
+                Object.defineProperty(document, '__playwright_evaluation_script', {
+                    get: () => undefined, configurable: true
+                });
+            } catch (e) {}
+
+            // ===== Canvas fingerprinting =====
             // VENDOR/RENDERER — выдают драйвер GPU. Подменяем на общие.
             (() => {
                 if (typeof WebGLRenderingContext !== 'undefined') {

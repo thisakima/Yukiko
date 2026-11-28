@@ -14,18 +14,29 @@ class UaProbeIntegrationTest {
             Object info = browser.onPage(page -> {
                 page.navigate("https://accounts.google.com/signin");
                 return page.evaluate("""
-                    JSON.stringify({
-                      ua: navigator.userAgent,
-                      webdriver: navigator.webdriver,
-                      lang: navigator.language,
-                      platform: navigator.platform,
-                      screen: screen.width + 'x' + screen.height,
-                      win: innerWidth + 'x' + innerHeight,
-                      tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                      brands: navigator.userAgentData ? JSON.stringify(navigator.userAgentData.brands) : 'none',
-                      title: document.title.substring(0, 60),
-                      rejected: location.href.includes('signin/rejected'), title2: document.title.substring(0,40)
-                    })""");
+                    (() => {
+                      const r = {
+                        ua: navigator.userAgent,
+                        webdriver: navigator.webdriver,
+                        lang: navigator.language,
+                        languages: JSON.stringify(navigator.languages),
+                        platform: navigator.platform,
+                        screen: screen.width + 'x' + screen.height,
+                        win: innerWidth + 'x' + innerHeight,
+                        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                        webglVendor: (() => { try {
+                          const c = document.createElement('canvas').getContext('webgl');
+                          const e = c.getExtension('WEBGL_debug_renderer_info');
+                          return String(c.getParameter(e.UNMASKED_VENDOR_WEBGL)) + ' / ' + String(c.getParameter(e.UNMASKED_RENDERER_WEBGL));
+                        } catch(e){ return 'ERR'; } })(),
+                        plugins: navigator.plugins.length,
+                        chromeWindow: !!window.chrome,
+                        automationKeys: Object.keys(window).filter(k => /playwright|__pw|juggler|marionette|__nightmare|domautomation/i.test(k)).join(',') || 'none',
+                        fnNative: Function.prototype.toString.call(Function.prototype.bind).includes('[native code]'),
+                        notifPerm: Notification ? Notification.permission : 'n/a'
+                      };
+                      return JSON.stringify(r);
+                    })()""");
             });
             System.out.println("[UA] " + info);
         }
