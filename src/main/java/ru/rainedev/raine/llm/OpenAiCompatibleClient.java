@@ -88,7 +88,22 @@ public final class OpenAiCompatibleClient implements LlmClient {
 
     @Override
     public ChatResponse chat(String systemPrompt, List<Message> history, JsonNode tools) {
-        return complete(chatBody(systemPrompt, history, tools), Duration.ofMinutes(5), MAX_ATTEMPTS);
+        ChatResponse response = complete(chatBody(systemPrompt, history, tools), Duration.ofMinutes(5), MAX_ATTEMPTS);
+        // посредники перед DeepSeek иногда не распарс tool-call и отдают его
+        // сырыми DSML-тегами в тексте. Вне tools-режима это видно по мусору в
+        // text(): один ретрай собирает чистый ответ
+        if (tools == null && isRawToolMarkup(response.text())) {
+            log.warn("Ответ модели пришёл сырыми tool-тегами — запрашиваю заново");
+            response = complete(chatBody(systemPrompt, history, tools), Duration.ofMinutes(5), 2);
+        }
+        return response;
+    }
+
+    /** Сырой формат tool-call (DSML/gofer/шаблонный) в тексте вместо обычного ответа. */
+    static boolean isRawToolMarkup(String text) {
+        return text != null && (text.contains("<｜") || text.contains("DSML")
+                || text.contains("<tool_call>") || text.contains("</tool_call>")
+                || text.contains("<invoke") || text.contains("</invoke>"));
     }
 
     private ChatResponse complete(ObjectNode body, Duration timeout, int attempts) {
