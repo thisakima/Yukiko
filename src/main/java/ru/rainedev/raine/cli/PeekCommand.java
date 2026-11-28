@@ -23,7 +23,7 @@ public final class PeekCommand {
     public static void run(SimpleTelegramClient client, Config config) {
         TdApi.User me = await(client.send(new TdApi.GetMe()));
         System.out.printf("Я: %s %s (id %d)%n", me.firstName, me.lastName, me.id);
-        System.out.printf("Владелец по настройкам: %d%n%n", config.ownerId());
+        
 
         TdApi.GetChats request = new TdApi.GetChats();
         request.chatList = new TdApi.ChatListMain();
@@ -41,7 +41,7 @@ public final class PeekCommand {
         }
 
         long ownerChat = config.ownerId();
-        System.out.printf("%n=== личный чат с владельцем (%d) ===%n", ownerChat);
+        System.out.printf("%n=== чат по owner_id из настроек (%d) ===%n", ownerChat);
         try {
             TdApi.Messages history = await(client.send(
                     new TdApi.GetChatHistory(ownerChat, 0, 0, MESSAGES, false)));

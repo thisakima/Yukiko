@@ -168,7 +168,7 @@ public final class RaineApp implements AutoCloseable {
         telegram = new Telegram(client, config.character().name(), delivery);
         telegram.readOnly(config.readOnly());
         if (delivery.connected()) telegram.reconcilePending();
-        lockdown = new Lockdown(Lockdown.Mode.of(config.lockdown()), config.ownerId(),
+        lockdown = new Lockdown(Lockdown.Mode.of(config.lockdown()), telegram.myId(),
                 config.lockdownAllowChannels());
         log.info("Полный доступ: код не фильтрует чаты и инструменты, с кем говорить и что делать — решает модель");
         // без этого поиск по своим чатам возвращает пустоту: TDLib ищет
@@ -1900,7 +1900,7 @@ public final class RaineApp implements AutoCloseable {
         // и не ответила» — через #leave_on_read с chat_id из текста.
 
         boolean important = behaviour().wakeOnPinnedChat() && telegram.isPinned(chat.id);
-        if (lockdown.isOwner(chat.id) || important) {
+        if (important) {
             // владелец или закреплённый чат будят её, даже если она спит
             loop.wakeUp();
         }

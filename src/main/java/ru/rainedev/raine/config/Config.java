@@ -253,7 +253,7 @@ public record Config(
                 s.require("api_hash", "ключ приложения с my.telegram.org"),
                 s.require("phone", "номер телефона учётной записи в международном формате"),
                 s.get("two_fa_password", "", "двухэтапный пароль (2FA) для входа в Telegram Web"),
-                s.number("owner_id", 0, "опциональный id (устарело, у неё нет владельца)"),
+                s.number("owner_id", 0, "устарело и не используется: у неё нет владельца"),
                 s.path("session_dir", "session", "где хранится сессия Telegram"),
                 s.path("prompts_dir", "prompts", "папка с промптами"),
                 s.path("diary_dir", "data/diary", "папка дневника — долгой памяти"),

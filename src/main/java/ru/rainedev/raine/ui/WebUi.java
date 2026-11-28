@@ -77,12 +77,12 @@ public final class WebUi implements AutoCloseable {
     public static final DailyStatsTracker STATS = new DailyStatsTracker();
     public static final class DailyStatsTracker {
         private final Map<LocalDate, long[]> days = new ConcurrentHashMap<>();
-        public synchronized void recordReply(long chatId, boolean isGroup, boolean isOwner) {
+        public synchronized void recordReply(long chatId, boolean isGroup) {
             LocalDate today = LocalDate.now();
             days.keySet().removeIf(date -> date.isBefore(today.minusDays(9)));
-            days.computeIfAbsent(today, ignored -> new long[3])[isOwner ? 0 : isGroup ? 1 : 2]++;
+            days.computeIfAbsent(today, ignored -> new long[2])[isGroup ? 0 : 1]++;
         }
-        synchronized long[] forDay(LocalDate date) { return days.getOrDefault(date, new long[3]).clone(); }
+        synchronized long[] forDay(LocalDate date) { return days.getOrDefault(date, new long[2]).clone(); }
     }
 
     private WebUi(int port, Path logFile, Path gallery, Clock clock) throws IOException {

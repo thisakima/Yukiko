@@ -1,15 +1,16 @@
 package ru.rainedev.raine.telegram;
 
+import it.tdlight.jni.TdApi;
+import org.junit.jupiter.api.Test;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import it.tdlight.jni.TdApi;
-import org.junit.jupiter.api.Test;
-
+/** Круг общения: открытый режим и режим «только контакты». */
 class LockdownTest {
 
-    private static final long OWNER = 1864770113L;
+    private static final long ACCOUNT = 1864770113L;
     private static final long STRANGER = 555L;
 
     private static TdApi.Chat privateChat(long userId) {
@@ -29,27 +30,18 @@ class LockdownTest {
     }
 
     @Test
-    void ownerOnlyKeepsStrangersOut() {
-        Lockdown lockdown = new Lockdown(Lockdown.Mode.OWNER_ONLY, OWNER);
-
-        assertTrue(lockdown.allows(privateChat(OWNER), false));
-        assertFalse(lockdown.allows(privateChat(STRANGER), false));
-        assertFalse(lockdown.allows(privateChat(STRANGER), true), "даже контакт не проходит в строгом режиме");
-    }
-
-    @Test
     void contactsOnlyLetsAcquaintancesIn() {
-        Lockdown lockdown = new Lockdown(Lockdown.Mode.CONTACTS_ONLY, OWNER);
+        Lockdown lockdown = new Lockdown(Lockdown.Mode.CONTACTS_ONLY, ACCOUNT);
 
-        assertTrue(lockdown.allows(privateChat(OWNER), false));
+        assertTrue(lockdown.allows(privateChat(ACCOUNT), false));
         assertTrue(lockdown.allows(privateChat(STRANGER), true));
         assertFalse(lockdown.allows(privateChat(STRANGER), false));
     }
 
     @Test
-    void channelsAreReadableEvenUnderStrictestMode() {
+    void channelsAreReadableEvenInStrictMode() {
         // канал — лента новостей: ответить туда нельзя, и написать ей оттуда тоже
-        assertTrue(new Lockdown(Lockdown.Mode.OWNER_ONLY, OWNER).allows(channel(), false));
+        assertTrue(new Lockdown(Lockdown.Mode.CONTACTS_ONLY, ACCOUNT).allows(channel(), false));
     }
 
     @Test
@@ -59,21 +51,12 @@ class LockdownTest {
         group.id = -200L;
         group.type = new TdApi.ChatTypeBasicGroup();
 
-        assertTrue(new Lockdown(Lockdown.Mode.CONTACTS_ONLY, OWNER).allows(group, false));
-        assertFalse(new Lockdown(Lockdown.Mode.OWNER_ONLY, OWNER).allows(group, false),
-                "в строгом режиме группы тоже закрыты");
-    }
-
-    @Test
-    void ownerCannotBeBlocked() {
-        // единственный человек, которого она не может закрыть
-        assertTrue(new Lockdown(Lockdown.Mode.NONE, OWNER).isOwner(OWNER));
-        assertFalse(new Lockdown(Lockdown.Mode.NONE, OWNER).isOwner(STRANGER));
+        assertTrue(new Lockdown(Lockdown.Mode.CONTACTS_ONLY, ACCOUNT).allows(group, false));
     }
 
     @Test
     void openModeAllowsEveryone() {
-        Lockdown lockdown = new Lockdown(Lockdown.Mode.NONE, OWNER);
+        Lockdown lockdown = new Lockdown(Lockdown.Mode.NONE, ACCOUNT);
 
         assertTrue(lockdown.allows(privateChat(STRANGER), false));
         assertTrue(lockdown.allowsSender(STRANGER, false));
@@ -81,17 +64,19 @@ class LockdownTest {
 
     @Test
     void incomingMessagesFollowTheSameRule() {
-        Lockdown strict = new Lockdown(Lockdown.Mode.OWNER_ONLY, OWNER);
+        Lockdown strict = new Lockdown(Lockdown.Mode.CONTACTS_ONLY, ACCOUNT);
 
-        assertTrue(strict.allowsSender(OWNER, false));
-        assertFalse(strict.allowsSender(STRANGER, true));
+        // сама себе — всегда; знакомый проходит; незнакомец без контакта — нет
+        assertTrue(strict.allowsSender(ACCOUNT, false));
+        assertTrue(strict.allowsSender(STRANGER, true));
+        assertFalse(strict.allowsSender(STRANGER, false));
     }
 
     @Test
     void unknownSettingFallsBackToStrictest() {
         // опечатка в настройке не должна молча открывать её всему миру
-        assertEquals(Lockdown.Mode.OWNER_ONLY, Lockdown.Mode.of("абракадабра"));
-        assertEquals(Lockdown.Mode.OWNER_ONLY, Lockdown.Mode.of(null));
+        assertEquals(Lockdown.Mode.CONTACTS_ONLY, Lockdown.Mode.of("абракадабра"));
+        assertEquals(Lockdown.Mode.CONTACTS_ONLY, Lockdown.Mode.of(null));
         assertEquals(Lockdown.Mode.NONE, Lockdown.Mode.of("none"));
         assertEquals(Lockdown.Mode.CONTACTS_ONLY, Lockdown.Mode.of("contacts_only"));
     }

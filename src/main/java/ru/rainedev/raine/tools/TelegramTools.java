@@ -308,8 +308,8 @@ public final class TelegramTools {
     }
 
     /** Records reply stats for the dashboard. */
-    private void recordReplyStats(long chatId, boolean isGroup, boolean isOwner) {
-        WebUi.STATS.recordReply(chatId, isGroup, isOwner);
+    private void recordReplyStats(long chatId, boolean isGroup) {
+        WebUi.STATS.recordReply(chatId, isGroup);
     }
 
 
@@ -1602,7 +1602,7 @@ public final class TelegramTools {
 
                      long lastSent = sendWithTyping(chatId, topic, text, target.replyId());
                      if (lastSent == 0) return "No new message was sent.";
-                    recordReplyStats(chatId, isGroupChat(chatId), lockdown.isOwner(chatId));
+                    recordReplyStats(chatId, isGroupChat(chatId));
                     confirmedParts.add("message_id=" + lastSent);
                      log.info("Отправлено в чат {}: {}", chatId, text);
 
@@ -2014,7 +2014,7 @@ public final class TelegramTools {
                         } catch (RuntimeException e) {
                             return "Forward confirmed. Do not repeat it. Separate comment result: " + e.getMessage();
                         }
-                        recordReplyStats(toChatId, isGroupChat(toChatId), lockdown.isOwner(toChatId));
+                        recordReplyStats(toChatId, isGroupChat(toChatId));
                         log.info("Комментарий к пересылке: {}", comment);
                         return "Messages forwarded and separate comment sent.";
                     }
@@ -2261,7 +2261,7 @@ public final class TelegramTools {
                      try {
                          long thread = target.get().messageThreadId();
                          long sent = sendWithTyping(discussionChatId, new TdApi.MessageTopicThread(thread), text, thread);
-                        recordReplyStats(discussionChatId, isGroupChat(discussionChatId), lockdown.isOwner(discussionChatId));
+                        recordReplyStats(discussionChatId, isGroupChat(discussionChatId));
                         if (sent == 0) return "Read-only mode: no comment was sent.";
                          log.info("Комментарий под постом {} (чат {}): {}", messageId, discussionChatId, text);
                         return "Comment posted under the message.";
