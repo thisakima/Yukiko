@@ -90,7 +90,7 @@ public final class TelegramTools {
      * Текущее состояние Юкико: время дня, локация, самочувствие, настроение,
      * что делает прямо сейчас. Используется для фото (чтобы селфи отражало
      * реальное состояние — маска при болезни, пижама вечером, рюкзак в
-     * работе) и для самоконтроля — она всегда знает, где она и что с ней.
+     * колледже) и для самоконтроля — она всегда знает, где она и что с ней.
      */
     private java.util.function.Supplier<String> currentSituation = () -> "";
 
@@ -151,6 +151,13 @@ public final class TelegramTools {
     }
 
     private PersonalCalls personalCalls;
+
+    /** Антидетект-браузер для сайтов, режущих автоматизацию (TikTok и подобные). */
+    private ru.rainedev.raine.browser.CamoufoxBridge camoufox;
+
+    public void camoufox(ru.rainedev.raine.browser.CamoufoxBridge bridge) {
+        this.camoufox = bridge;
+    }
 
     public void personalCalls(PersonalCalls calls) {
         this.personalCalls = calls;
@@ -778,7 +785,7 @@ public final class TelegramTools {
      * Контекст (время, локация, состояние из рабочей памяти) подмешивается
      * к описанию автоматически: модель генератора получает указание учесть
      * текущее состояние — и фото отражает реальность (маска при болезни,
-     * пижама ночью, наушники в сумке, дождь за окном).
+     * пижама ночью, рюкзак в колледже, дождь за окном).
      */
     public Tool takePhoto() {
         return Tool.named("take_photo")
@@ -972,7 +979,7 @@ public final class TelegramTools {
     public Tool postStoryTool() {
         return Tool.named("post_story")
                 .describedAs("Posts a photo OR a short video as a Telegram Story on your profile. Use it "
-                        + "to share moments of your day: a selfie on a walk, a coffee, a view, a mood — "
+                        + "to share moments of your day: a selfie at college, a coffee, a walk, a mood — "
                         + "or a beautiful edit you found (e.g. a clip downloaded in the browser). "
                         + "Requires a photo or video file. The caption should be a short thought, a mood, "
                         + "a single phrase — not a long story.")
@@ -2585,6 +2592,144 @@ public final class TelegramTools {
         return animationId == 0
                 ? java.util.Optional.empty()
                 : telegram.animation(animationId);
+    }
+
+    // ──────────────── Антидетект-браузер (Camoufox) ────────────────
+    // Для сайтов, которые режут playwright-автоматизацию: TikTok и подобные.
+    // Обычный браузер остаётся для всего остального; она сама выбирает, чем идти.
+
+    public java.util.List<Tool> camoufoxTools() {
+        if (camoufox == null) return java.util.List.of();
+        try {
+            var list = new java.util.ArrayList<Tool>();
+            list.add(camoufoxNavigate());
+            list.add(camoufoxRead());
+            list.add(camoufoxClick());
+            list.add(camoufoxType());
+            list.add(camoufoxKey());
+            list.add(camoufoxDrag());
+            list.add(camoufoxEval());
+            return list;
+        } catch (RuntimeException e) {
+            log.warn("Camoufox-инструменты недоступны: {}", e.getMessage());
+            return java.util.List.of();
+        }
+    }
+
+    private String cam(String text) {
+        return ru.rainedev.raine.phone.ControlMarkers.sanitize(text);
+    }
+
+    private Tool camoufoxNavigate() {
+        return Tool.named("camoufox_open")
+                .describedAs("Open a page in the stealth browser (Camoufox) — for sites that block automation, "
+                        + "like TikTok. Comes back with the page text. For everything else use the regular browser.")
+                .requiredString("url", "Page address, e.g. tiktok.com/@username")
+                .build(args -> {
+                    String url = args.path("url").asText("").strip();
+                    if (url.isEmpty()) return "Which address?";
+                    String result = camoufox.navigate(url);
+                    String text = camoufox.text();
+                    return cam(result + "\n\nPage text:\n" + (text.length() > 4000 ? text.substring(0, 4000) + "…" : text));
+                });
+    }
+
+    private Tool camoufoxRead() {
+        return Tool.named("camoufox_read")
+                .describedAs("Read the current page in the stealth browser: text of the page and fresh HTML snippet. "
+                        + "Use after any action or to see what changed.")
+                .build(args -> {
+                    String text = camoufox.text();
+                    String html = camoufox.html();
+                    String htmlSnippet = html.length() > 2000 ? html.substring(0, 2000) + "…" : html;
+                    return cam("Page text:\n" + (text.length() > 6000 ? text.substring(0, 6000) + "…" : text)
+                            + "\n\nHTML snippet:\n" + htmlSnippet);
+                });
+    }
+
+    private Tool camoufoxClick() {
+        return Tool.named("camoufox_click")
+                .describedAs("Click at x,y in the stealth browser window (1280x800, pixels). "
+                        + "Check the page text after to see what changed.")
+                .requiredInteger("x", "X coordinate in pixels")
+                .requiredInteger("y", "Y coordinate in pixels")
+                .build(args -> {
+                    int x = args.path("x").asInt(-1);
+                    int y = args.path("y").asInt(-1);
+                    if (x < 0 || y < 0) return "Coordinates must be positive.";
+                    String result = camoufox.click(x, y, "px");
+                    String text = camoufox.text();
+                    return cam(result + "\n\nPage text after:\n" + (text.length() > 3000 ? text.substring(0, 3000) + "…" : text));
+                });
+    }
+
+    private Tool camoufoxType() {
+        return Tool.named("camoufox_type")
+                .describedAs("Type text with the keyboard into the stealth browser (wherever the focus is). "
+                        + "Click the input field first with camoufox_click.")
+                .requiredString("text", "Text to type")
+                .optionalBoolean("submit", "Press Enter after typing (default false)")
+                .build(args -> {
+                    String text = args.path("text").asText("");
+                    if (text.isEmpty()) return "What should I type?";
+                    String result = camoufox.type(text);
+                    if (args.path("submit").asBoolean(false)) {
+                        camoufox.key("Enter");
+                        return cam(result + " Enter нажат. Проверь текст страницы: ушло ли сообщение.");
+                    }
+                    return cam(result);
+                });
+    }
+
+    private Tool camoufoxKey() {
+        return Tool.named("camoufox_key")
+                .describedAs("Press a key in the stealth browser: Enter, Escape, ArrowDown, Tab and so on.")
+                .requiredString("key", "Key name, e.g. Enter")
+                .build(args -> {
+                    String key = args.path("key").asText("").strip();
+                    if (key.isEmpty()) return "Which key?";
+                    return cam(camoufox.key(key));
+                });
+    }
+
+    private Tool camoufoxDrag() {
+        return Tool.named("camoufox_drag")
+                .describedAs("Hold the mouse button and drag through several points in the stealth browser — "
+                        + "for slider captchas (fit-the-puzzle) and sliders. Points as x,y pairs separated by ';'. "
+                        + "The button stays pressed for the whole path: estimate the target, drag through it, "
+                        + "and add 1-2 correction points past it inside the same hold.")
+                .requiredString("points", "Path as x,y pairs separated by ';', e.g. \"498,523; 560,523; 540,523\"")
+                .build(args -> {
+                    String raw = args.path("points").asText("").strip();
+                    if (raw.isEmpty()) return "Give a path of points.";
+                    java.util.List<int[]> parsed = new java.util.ArrayList<>();
+                    for (String pair : raw.split(";")) {
+                        String[] xy = pair.strip().split("[,\\s]+");
+                        if (xy.length < 2) return "Each point needs x and y: \"498,523\".";
+                        try {
+                            parsed.add(new int[]{Integer.parseInt(xy[0].strip()), Integer.parseInt(xy[1].strip())});
+                        } catch (NumberFormatException e) {
+                            return "Coordinates must be integers.";
+                        }
+                    }
+                    if (parsed.size() < 2) return "At least two points for a drag.";
+                    int[][] pts = parsed.toArray(new int[0][]);
+                    String result = camoufox.drag(java.util.Arrays.asList(pts));
+                    String text = camoufox.text();
+                    return cam(result + "\n\nPage text after:\n" + (text.length() > 3000 ? text.substring(0, 3000) + "…" : text));
+                });
+    }
+
+    private Tool camoufoxEval() {
+        return Tool.named("camoufox_eval")
+                .describedAs("Run JavaScript in the stealth browser page and get the result — for things the "
+                        + "page text doesn't show: element positions, button states, hidden fields.")
+                .requiredString("js", "JavaScript expression, e.g. \"document.querySelector('button').textContent\"")
+                .build(args -> {
+                    String js = args.path("js").asText("");
+                    if (js.isEmpty()) return "Give a JS expression.";
+                    return cam(camoufox.evalJs(js));
+                });
     }
 
     public Tool gifList() {
@@ -5099,7 +5244,7 @@ public final class TelegramTools {
     /** Создать папку и сразу положить в неё чаты. */
     public Tool createChatFolder() {
         return Tool.named("create_chat_folder")
-                .describedAs("Create a chat folder — your own shelf for chats, like 'music', "
+                .describedAs("Create a chat folder — your own shelf for chats, like 'college', "
                         + "'close friends', 'memes'. Optionally pass chat_ids to put chats in it right away.")
                 .requiredString("name", "Folder name")
                 .optionalString("icon", "Folder icon name, e.g. 'Custom', 'Cat', 'Favorite', 'Work'")

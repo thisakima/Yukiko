@@ -440,7 +440,7 @@ public final class RaineApp implements AutoCloseable {
 
         // текущая ситуация: время, погода, самочувствие, настроение, что делает.
         // Используется для фото (чтобы селфи отражало реальность — маска при
-        // болезни, пижама вечером, зонт в дождь) и в любых других местах,
+        // болезни, пижама вечером, рюкзак в колледже) и в любых других местах,
         // где ей нужно знать, где она и что с ней
         tools.currentSituation(() -> {
             StringBuilder s = new StringBuilder();
@@ -634,6 +634,16 @@ public final class RaineApp implements AutoCloseable {
             browserTools.hearing(new ru.rainedev.raine.speech.SpeechToText(config.hearing()));
             always.add(browserTools.start(List.of()));
             browserTools.tools().forEach(always::add);
+            // антидетект-браузер: инструменты появляются, когда мост Camoufox поднят
+            var camoufox = ru.rainedev.raine.browser.CamoufoxBridge.connectOrLaunch(
+                    java.nio.file.Path.of("venv_calls/bin/python"), java.nio.file.Path.of("firefox_bridge.py"), false);
+            if (camoufox != null) {
+                tools.camoufox(camoufox);
+                tools.camoufoxTools().forEach(always::add);
+                log.info("Camoufox (антидетект) подключён: {} инструментов", tools.camoufoxTools().size());
+            } else {
+                log.info("Camoufox-мост не поднялся — сайты, режущие автоматизацию, недоступны (см. logs/camoufox-bridge.log)");
+            }
             log.info("Браузер ({} инструментов, экран{} картинкой) "
                             + "доступны всегда, всего постоянных инструментов {}",
                     browserTools.tools().size(), config.browser().screenshots() ? " со" : " без",
