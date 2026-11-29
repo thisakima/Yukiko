@@ -2609,6 +2609,9 @@ public final class TelegramTools {
             list.add(camoufoxKey());
             list.add(camoufoxDrag());
             list.add(camoufoxEval());
+            list.add(camoufoxFill());
+            list.add(camoufoxScroll());
+            list.add(camoufoxScreenshot());
             return list;
         } catch (RuntimeException e) {
             log.warn("Camoufox-инструменты недоступны: {}", e.getMessage());
@@ -2720,6 +2723,21 @@ public final class TelegramTools {
                 });
     }
 
+    private Tool camoufoxFill() {
+        return Tool.named("camoufox_fill")
+                .describedAs("Reliable text input into a field or contenteditable (comment boxes, forms): "
+                        + "clicks the element, then replaces its text. Use selector from camoufox_eval. "
+                        + "Works where typing key-by-key fails (React/Draft.js editors like TikTok comments).")
+                .requiredString("selector", "CSS selector of the field, e.g. [contenteditable=\"true\"]")
+                .requiredString("text", "Text to put into the field")
+                .build(args -> {
+                    String sel = args.path("selector").asText("").strip();
+                    String text = args.path("text").asText();
+                    if (sel.isEmpty()) return "Give a CSS selector.";
+                    return cam(camoufox.fill(sel, text));
+                });
+    }
+
     private Tool camoufoxEval() {
         return Tool.named("camoufox_eval")
                 .describedAs("Run JavaScript in the stealth browser page and get the result — for things the "
@@ -2729,6 +2747,29 @@ public final class TelegramTools {
                     String js = args.path("js").asText("");
                     if (js.isEmpty()) return "Give a JS expression.";
                     return cam(camoufox.evalJs(js));
+                });
+    }
+
+    private Tool camoufoxScroll() {
+        return Tool.named("camoufox_scroll")
+                .describedAs("Scroll the page in the stealth browser: positive dy down, negative up.")
+                .requiredInteger("dy", "Scroll amount in pixels (positive = down)")
+                .build(args -> {
+                    int dy = args.path("dy").asInt(0);
+                    String result = camoufox.evalJs("window.scrollBy(0, " + dy + "); window.scrollY");
+                    return cam("Прокрутила. " + result);
+                });
+    }
+
+    private Tool camoufoxScreenshot() {
+        return Tool.named("camoufox_screenshot")
+                .describedAs("Screenshot of the stealth browser window — приходит картинкой, чтобы увидеть страницу глазами.")
+                .build(args -> {
+                    String b64 = camoufox.screenshot();
+                    if (b64 == null || b64.isEmpty()) return "Скриншот не удался.";
+                    byte[] png = java.util.Base64.getDecoder().decode(b64);
+                    ru.rainedev.raine.core.ToolAttachments.image(png, "image/png", "Экран антидетект-браузера (1280x800, пиксели)");
+                    return "Вот экран антидетект-браузера.";
                 });
     }
 

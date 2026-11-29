@@ -90,6 +90,18 @@ def cmd_drag(req):
     p.mouse.up()
     return {"ok": True}
 
+def cmd_fill(req):
+    # надёжный ввод в contenteditable/inputs: playwright fill заменяет содержимое
+    selector = req["selector"]
+    text = req["text"]
+    p = page()
+    el = p.locator(selector).first
+    el.click()
+    import time as _t
+    _t.sleep(0.2)
+    el.fill(text)
+    return {"ok": True}
+
 def cmd_eval(req):
     r = page().evaluate(req["js"])
     return {"ok": True, "value": json.dumps(r, ensure_ascii=False, default=str)}
@@ -110,6 +122,7 @@ def cmd_close(req):
 
 COMMANDS = {
     "navigate": cmd_navigate, "screenshot": cmd_screenshot, "click": cmd_click,
+    "fill": cmd_fill,
     "type": cmd_type, "key": cmd_key, "scroll": cmd_scroll, "drag": cmd_drag,
     "eval": cmd_eval, "html": cmd_html, "text": cmd_text, "tabs": cmd_tabs, "close": cmd_close,
 }

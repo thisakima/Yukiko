@@ -101,11 +101,25 @@ public final class CamoufoxBridge implements AutoCloseable {
     }
 
     private synchronized JsonNode call(JsonNode request) throws Exception {
-        writer.write((mapper.writeValueAsString(request) + "\n").getBytes(StandardCharsets.UTF_8));
-        writer.flush();
-        String line = reader.readLine();
-        if (line == null) throw new IllegalStateException("Мост закрыл соединение");
-        return mapper.readTree(line);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                writer.write((mapper.writeValueAsString(request) + "\n").getBytes(StandardCharsets.UTF_8));
+                writer.flush();
+                String line = reader.readLine();
+                if (line == null) throw new IllegalStateException("Мост закрыл соединение");
+                return mapper.readTree(line);
+            } catch (java.net.SocketTimeoutException | java.net.SocketException e) {
+                // сокет молчал дольше таймаута или умер: переподключаемся и повторяем команду
+                log.debug("Соединение с мостом оборвалось ({}), переподключаюсь", e.getMessage());
+                closeQuietly();
+                CamoufoxBridge fresh = connect(port);
+                if (fresh == null) throw new IllegalStateException("Мост не отвечает: " + e.getMessage());
+                this.socket = fresh.socket;
+                this.reader = fresh.reader;
+                this.writer = fresh.writer;
+            }
+        }
+        throw new IllegalStateException("Мост недоступен после переподключения");
     }
 
     public String navigate(String url) {
@@ -166,6 +180,18 @@ public final class CamoufoxBridge implements AutoCloseable {
     public String type(String text) {
         try {
             JsonNode r = call(mapper.createObjectNode().put("action", "type").put("text", text));
+            return r.path("error").isMissingNode() ? "Введено." : "Ошибка: " + r.path("error").asText();
+        } catch (Exception e) {
+            return "Мост недоступен: " + e.getMessage();
+        }
+    }
+
+    /** Надёжный ввод в contenteditable/inputs через playwright fill: заменяет содержимое. */
+    public String fill(String selector, String text) {
+        try {
+            var req = mapper.createObjectNode().put("action", "fill")
+                    .put("selector", selector).put("text", text);
+            JsonNode r = call(req);
             return r.path("error").isMissingNode() ? "Введено." : "Ошибка: " + r.path("error").asText();
         } catch (Exception e) {
             return "Мост недоступен: " + e.getMessage();
