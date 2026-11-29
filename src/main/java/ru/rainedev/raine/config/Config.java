@@ -219,6 +219,7 @@ public record Config(
             return switch (value) {
                 case "chromium", "chrome" -> "chromium";
                 case "webkit" -> "webkit";
+                case "camoufox" -> "camoufox";
                 default -> "firefox";
             };
         }

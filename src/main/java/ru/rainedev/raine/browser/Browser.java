@@ -325,6 +325,7 @@ public final class Browser implements AutoCloseable {
     private Playwright playwright;
     private BrowserContext context;
     private Page page;
+    private String engine;
     private boolean headless;
 
     /**
@@ -412,6 +413,10 @@ public final class Browser implements AutoCloseable {
      * не открывает профиль, созданный Firefox 159 (проверено).
      */
     public static Path engineBinary(Config.Browser config) {
+        if ("camoufox".equals(config.engineName())) {
+            Path binary = camoufoxBinary();
+            if (binary != null) return binary;
+        }
         try (Playwright playwright = Playwright.create()) {
             BrowserType type = switch (config.engineName()) {
                 case "chromium" -> playwright.chromium();
@@ -419,6 +424,24 @@ public final class Browser implements AutoCloseable {
                 default -> playwright.firefox();
             };
             return Path.of(type.executablePath());
+        }
+    }
+
+    /**
+     * Бинарь Camoufox (антидетект Firefox): под ~/.cache/camoufox/browsers/official,
+     * подпапка версии, файл camoufox. null — не установлен.
+     */
+    static Path camoufoxBinary() {
+        Path cache = Path.of(System.getProperty("user.home"), ".cache", "camoufox", "browsers", "official");
+        if (!Files.isDirectory(cache)) return null;
+        try (var versions = Files.list(cache)) {
+            return versions.filter(Files::isDirectory)
+                    .max(java.util.Comparator.comparing(p -> p.getFileName().toString()))
+                    .map(dir -> dir.resolve("camoufox"))
+                    .filter(Files::exists)
+                    .orElse(null);
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -942,6 +965,30 @@ public final class Browser implements AutoCloseable {
             case "webkit" -> playwright.webkit();
             default -> playwright.firefox();
         };
+        // Camoufox — антидетект-форк Firefox: полный playwright API поверх
+        // сборки, которую TikTok/Google не отличают от человека.
+        Path camoufoxBinary = "camoufox".equals(engine) ? camoufoxBinary() : null;
+        if (camoufoxBinary != null) {
+            var camoufoxOptions = options(engine, headless, this.xvfbDisplay)
+                    .setExecutablePath(camoufoxBinary)
+                    .setArgs(java.util.List.of("--no-remote"));
+            this.engine = "camoufox";
+            try {
+                context = type.launchPersistentContext(profile, camoufoxOptions);
+                log.info("Camoufox запущен: {}", camoufoxBinary);
+            } catch (RuntimeException e) {
+                log.warn("Camoufox не запустился с окном ({}) — пробую headless", e.getMessage());
+                context = type.launchPersistentContext(profile, camoufoxOptions.setHeadless(true));
+            }
+            context.addInitScript(false ? STEALTH_SCRIPT_CHROMIUM : STEALTH_SCRIPT);
+            context.setDefaultTimeout(PAGE_TIMEOUT_MS);
+            context.onPage(this::attachDiagnostics);
+            wedged = false;
+            List<Page> pages = context.pages();
+            page = pages.isEmpty() ? context.newPage() : pages.get(0);
+            attachDiagnostics(page);
+            return;
+        }
 
         // Получаем настройку Xvfb
         int xvfbDisplay = config.xvfbDisplay();
