@@ -58,7 +58,10 @@ public final class BrowserTools {
     private static final Logger log = LoggerFactory.getLogger(BrowserTools.class);
 
     /** Поисковик по умолчанию — без страниц согласия, удобнее для автомата. */
-    private static final String SEARCH_BASE = "https://duckduckgo.com/html/?q=";
+    // Bing, а не DuckDuckGo/html: у DDG HTML-версии жёсткий антибот, запросы
+    // из автоматизированных браузеров получают 302 на аномалию — «не удалось
+    // получить доступ». Bing отдаёт результаты напрямую.
+    private static final String SEARCH_BASE = "https://www.bing.com/search?q=";
 
     /** Сколько пикселей листать, если она не сказала. */
     private static final int DEFAULT_SCROLL = 600;
