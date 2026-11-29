@@ -703,19 +703,61 @@ public final class BrowserTools {
                 .requiredInteger("start_y", "Y where to press, " + scaleText())
                 .requiredInteger("end_x", "X where to let go, " + scaleText())
                 .requiredInteger("end_y", "Y where to let go, " + scaleText())
+                .optionalString("selector", "Optional CSS selector of the element to grab (the slider handle). "
+                        + "Recommended for captcha sliders: the drag starts at the live position of that element "
+                        + "instead of stale screenshot coordinates — captchas move the handle and the modal "
+                        + "between attempts, so coordinates taken from a screenshot often point below it.")
+                .optionalString("via", "Optional intermediate points, x,y pairs separated by ';'. The drag goes "
+                        + "through them in ONE hold (button never released): \"450,654; 470,655\" — useful for slider "
+                        + "captchas, where letting go too early fails the attempt and you can only correct the "
+                        + "position inside a single drag.")
                 .build(args -> {
                     Spot start = new Spot(args.path("start_x").asInt(-1), args.path("start_y").asInt(-1));
                     Spot end = new Spot(args.path("end_x").asInt(-1), args.path("end_y").asInt(-1));
+                    String via = args.path("via").asText("").strip();
+                    String selector = args.path("selector").asText("").strip();
                     return perform(page -> {
-                        int[] from = pixelsOf(page, start);
+                        int[] from;
+                        if (!selector.isEmpty()) {
+                            com.microsoft.playwright.Locator handle = page.locator(selector).first();
+                            var box = handle.boundingBox();
+                            if (box == null) {
+                                return "Selector \"" + selector + "\" matched nothing on screen, so nothing was moved.";
+                            }
+                            from = new int[]{(int) (box.x + box.width / 2), (int) (box.y + box.height / 2)};
+                        } else {
+                            from = pixelsOf(page, start);
+                            if (from == null) {
+                                return "Start point is off screen (" + scaleText() + "), so nothing was moved.";
+                            }
+                        }
                         int[] to = pixelsOf(page, end);
-                        if (from == null || to == null) {
+                        if (to == null) {
                             return "Both ends of the drag must be on the screen (" + scaleText() + "), so nothing was moved.";
                         }
-                        input.dragAt(page, from[0], from[1], to[0], to[1]);
-                        return "Sent a drag from " + start + " to " + end
-                                + ". This reports the mouse gesture only, not whether the page accepted it or the task succeeded. "
-                                + "Inspect the new screen and any visible feedback.";
+                        if (via.isEmpty()) {
+                            input.dragAt(page, from[0], from[1], to[0], to[1]);
+                            return "Sent a drag from " + start + " to " + end
+                                    + ". This reports the mouse gesture only, not whether the page accepted it or the task succeeded. "
+                                    + "Inspect the new screen and any visible feedback.";
+                        }
+                        java.util.List<double[]> path = new java.util.ArrayList<>();
+                        path.add(new double[]{from[0], from[1]});
+                        for (String pair : via.split(";")) {
+                            String[] xy = pair.strip().split("[,\\s]+");
+                            if (xy.length < 2) return "Each via point needs x and y: \"450,654\".";
+                            try {
+                                int[] px = pixelsOf(page, new Spot(Integer.parseInt(xy[0].strip()), Integer.parseInt(xy[1].strip())));
+                                if (px == null) return "Via point (" + xy[0] + ", " + xy[1] + ") is off screen, so nothing was moved.";
+                                path.add(new double[]{px[0], px[1]});
+                            } catch (NumberFormatException e) {
+                                return "Via coordinates must be integers: \"" + pair.strip() + "\"";
+                            }
+                        }
+                        path.add(new double[]{to[0], to[1]});
+                        input.dragThrough(page, path.toArray(new double[0][]));
+                        return "Sent a drag through " + path.size() + " points in one hold, from " + start + " to " + end
+                                + ". This reports the mouse gesture only — inspect the new screen and any visible feedback.";
                     });
                 });
     }

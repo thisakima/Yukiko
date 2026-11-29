@@ -472,25 +472,71 @@ public final class HumanInput {
         positionAt(page, x, y);
         page.mouse().down();
         try {
-            sleep(120);   // капчи анализируют динамику перетаскивания: мгновенный
-                          // рывок = бот. Человек тянет 0.5-1.5 секунды.
-            int steps = Math.clamp((int) (Math.hypot(endX - x, endY - y) / 8), 12, 36);
+            // человеческое перетаскивание: медленный разгон, кривая скорости с
+            // случайными микропаузами (человек меняет темп, глядя на результат),
+            // дрожь по Y, короткий overshoot с доводкой. Равномерные интервалы
+            // и идеальная линия — детект бота у капч.
+            double distance = Math.hypot(endX - x, endY - y);
+            int steps = Math.clamp((int) (distance / 5), 15, 45);
+            double pauseScale = 1.0 + random.nextDouble() * 0.5;
+            boolean overshoot = distance > 60 && random.nextDouble() < 0.55;
+            double overX = endX + (endX - x) * 0.03 * random.nextDouble();
+            double overY = endY + (random.nextDouble() - 0.5) * 4;
             for (int step = 1; step <= steps; step++) {
-                double progress = step / (double) steps;
-                double eased = progress * progress * (3 - 2 * progress);
-                // микро-отклонения по Y: рука человека не ведёт строго горизонтально,
-                // идеально ровная траектория по одной линии — детект бота у капч
-                double wobbleY = (random.nextDouble() - 0.5) * 4;
+                double progress = (double) step / steps;
+                double eased = progress < 0.5
+                        ? 2 * progress * progress
+                        : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+                if (random.nextDouble() < 0.12) {
+                    sleep((long) (60 + random.nextDouble() * 120));
+                }
+                double wobbleY = (random.nextDouble() - 0.5) * 5;
                 positionAt(page, x + (endX - x) * eased, y + wobbleY);
-                // 25-45 мс на шаг: вся драга длится 0.4-1.5 с, у капч есть
-                // минимальное время жеста, короче которого решение не засчитывается
-                sleep((long) (25 + random.nextDouble() * 20));
+                sleep((long) ((14 + random.nextDouble() * 30) * pauseScale));
             }
-            // финальная точка — точно цель: без неё перетаскивание заканчивается
-            // дрожью в паре пикселей от цели, и слайдер капчи «не дотягивает»
+            if (overshoot) {
+                positionAt(page, overX, overY);
+                sleep((long) (80 + random.nextDouble() * 90));
+            }
             positionAt(page, endX, endY);
-            // пауза перед отпусканием: человек фиксирует результат, потом отпускает
-            sleep((long) (150 + random.nextDouble() * 150));
+            sleep((long) (180 + random.nextDouble() * 220));
+        } finally {
+            page.mouse().up();
+        }
+        actionsCount++;
+    }
+
+    /**
+     * Перетаскивание с промежуточными остановками: зажал — ведёт через каждую
+     * точку, у каждой фиксирует паузу (человек ведёт ползунок, останавливается,
+     * смотрит, доводит) — и только после последней отпускает. Для капч
+     * «подвинь кусок»: недотянуть и тянуть заново нельзя, а одним жестом
+     * до конца дорожки перетягиваешь. Точки дают доводку внутри одного жеста.
+     */
+    public void dragThrough(Page page, double[][] points) {
+        if (points.length < 2) { dragAt(page, points[0][0], points[0][1], points[0][0], points[0][1]); return; }
+        double[] first = points[0];
+        moveTo(page, first[0], first[1]);
+        positionAt(page, first[0], first[1]);
+        page.mouse().down();
+        try {
+            sleep(120);
+            for (int i = 1; i < points.length; i++) {
+                double[] from = points[i - 1];
+                double[] to = points[i];
+                int steps = Math.max(3, (int) (Math.hypot(to[0] - from[0], to[1] - from[1]) / 6));
+                for (int step = 1; step <= steps; step++) {
+                    double progress = (double) step / steps;
+                    double eased = 0.5 - 0.5 * Math.cos(Math.PI * progress);
+                    double wobbleY = (random.nextDouble() - 0.5) * 3;
+                    positionAt(page, from[0] + (to[0] - from[0]) * eased,
+                            from[1] + (to[1] - from[1]) * eased + wobbleY);
+                    sleep((long) (20 + random.nextDouble() * 18));
+                }
+                positionAt(page, to[0], to[1]);
+                // остановка-«посмотрел»: последняя точка держится дольше
+                sleep(i == points.length - 1 ? 250L : (long) (150 + random.nextDouble() * 150));
+            }
         } finally {
             page.mouse().up();
         }
